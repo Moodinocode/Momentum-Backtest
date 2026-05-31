@@ -1,0 +1,26 @@
+# Trading database (contains live trade history — never commit)
+trades.db
+trades.db-journal
+trades.db-wal
+trades.db-shm
+
+# Cached data (regenerable)
+cache/
+
+# Generated outputs
+*.csv
+*.png
+equity_curve.*
+backtest_log.*
+allocation.*
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/

@@ -142,12 +142,41 @@ def momentum_backtest(prices: pd.DataFrame) -> tuple[pd.Series, pd.DataFrame]:
     port_ret = port_ret.dropna()
     bench_ret = spy_ret.reindex(port_ret.index)
 
+    # Halal buy-and-hold: equal-weighted across all halal names, monthly rebalance.
+    # Isolates the screen effect from the momentum-picking effect.
+    halal_bh_ret = monthly_ret.mean(axis=1).reindex(port_ret.index)
+
     equity = pd.DataFrame({
-        "Halal Momentum": (1 + port_ret).cumprod(),
-        "SPY":            (1 + bench_ret).cumprod(),
+        "Halal Momentum":     (1 + port_ret).cumprod(),
+        "Halal Buy & Hold":   (1 + halal_bh_ret).cumprod(),
+        "SPY":                (1 + bench_ret).cumprod(),
     })
     log = pd.DataFrame(picks_log)
     return equity, log
+
+
+def build_halal_universe() -> list[str]:
+    """Run the full universe pipeline and return the halal ticker list."""
+    sp = get_sp500()
+    sp = sector_screen(sp)
+    return debt_screen(sp["ticker"].tolist())
+
+
+def latest_full_signal() -> pd.Series:
+    """Full 12-1 momentum ranking at the latest month-end (all halal tickers)."""
+    end = pd.Timestamp.today().normalize()
+    start = end - pd.DateOffset(years=LOOKBACK_YEARS)
+    halal = build_halal_universe()
+    prices = get_prices(halal, start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d"))
+    px = prices.drop(columns=["SPY"], errors="ignore")
+    monthly = px.resample("ME").last()
+    mom = monthly.shift(MOMENTUM_SKIP) / monthly.shift(MOMENTUM_LOOKBACK + MOMENTUM_SKIP) - 1
+    return mom.iloc[-1].dropna().sort_values(ascending=False)
+
+
+def latest_signal(top_n: int = TOP_N) -> pd.Series:
+    """Top-N picks from today's signal."""
+    return latest_full_signal().head(top_n)
 
 
 def summary(equity: pd.DataFrame) -> pd.DataFrame:
