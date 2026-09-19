@@ -180,13 +180,28 @@ def latest_signal(top_n: int = TOP_N) -> pd.Series:
 
 
 def summary(equity: pd.DataFrame) -> pd.DataFrame:
+    """Headline statistics for each equity curve.
+
+    `Return/Vol` is annualised return divided by annualised volatility. That is
+    a Sharpe ratio with the risk-free rate taken as zero, which over this period
+    it was not, so it is named for what it actually measures rather than being
+    labelled Sharpe.
+
+    All figures are gross: the backtest rebalances monthly without deducting
+    commission, spread or slippage, so realised returns would be lower.
+    """
     rets = equity.pct_change().dropna()
-    n_months = len(rets)
+
+    # The curve is (1 + r).cumprod(), so its final value is the growth factor
+    # over every period in it — len(equity), not len(rets). Annualising over
+    # pct_change's output drops a period and overstates CAGR.
+    n_months = len(equity)
     cagr = equity.iloc[-1] ** (12 / n_months) - 1
+
     vol = rets.std() * np.sqrt(12)
-    sharpe = (rets.mean() * 12) / vol
+    ret_vol = (rets.mean() * 12) / vol
     mdd = (equity / equity.cummax() - 1).min()
-    return pd.DataFrame({"CAGR": cagr, "Vol": vol, "Sharpe": sharpe, "MaxDD": mdd})
+    return pd.DataFrame({"CAGR": cagr, "Vol": vol, "Return/Vol": ret_vol, "MaxDD": mdd})
 
 
 # ---------- Main ----------

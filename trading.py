@@ -21,21 +21,39 @@ MAX_WEIGHT = 0.15   # no single stock above 15% of the portfolio
 
 
 def proportional_weights(scores: pd.Series, cap: float = MAX_WEIGHT) -> pd.Series:
-    """Weights ∝ scores, floored at 0, capped per name, then renormalized."""
+    """Weights ∝ scores, floored at 0, capped per name, then renormalized.
+
+    The cap is only satisfiable when ``len(scores) * cap >= 1``: with a 15% cap
+    that means at least seven names. Below that no allocation can put every
+    weight under the cap, so the redistribution below would spin forever — the
+    condition has to be recognised up front instead.
+    """
     s = scores.clip(lower=0)
-    if s.sum() == 0:
-        return pd.Series(1.0 / len(s), index=s.index)
+    n = len(s)
+    if n == 0:
+        return s
+
+    # Equal weight is the only sensible answer when the scores carry no signal,
+    # and the only reachable one when the cap cannot be satisfied at all.
+    if s.sum() == 0 or n * cap < 1.0:
+        return pd.Series(1.0 / n, index=s.index)
 
     w = s / s.sum()
-    while (w > cap + 1e-9).any():
-        over = w > cap
+    # Each pass moves excess off the capped names onto the rest, which can push
+    # those over in turn. It converges, but bound it anyway so a pathological
+    # input degrades to equal weight rather than hanging.
+    for _ in range(100):
+        over = w > cap + 1e-9
+        if not over.any():
+            return w
         excess = (w[over] - cap).sum()
         w[over] = cap
         under = ~over
         if w[under].sum() == 0:
             break
         w[under] += excess * (w[under] / w[under].sum())
-    return w
+
+    return pd.Series(1.0 / n, index=s.index)
 
 
 def latest_prices(tickers: list[str]) -> pd.Series:

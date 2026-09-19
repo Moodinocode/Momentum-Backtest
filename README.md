@@ -92,6 +92,8 @@ The dashboard has five pages: Performance (equity curve + KPIs), Positions (hold
 
 - **This is not investment advice.** It's a personal research project. Past performance ≠ future returns. The Shariah screen is a simplified implementation of the AAOIFI standard, not a substitute for proper compliance review.
 - **Survivorship bias is present** — the halal universe is built from today's S&P 500 list and today's balance sheets, so companies that fell out of compliance or were delisted during the backtest period are excluded.
+- **Backtest results are gross of costs.** The strategy rebalances the whole portfolio every month, which is high turnover, but the reported CAGR and Return/Vol deduct no commission, spread or slippage. Realised returns would be lower, by an amount that depends on the broker and the size of the account. The SQLite trade log already records per-order costs, so a net-of-cost comparison is a natural next step rather than a rewrite.
+- **`Return/Vol` is not a Sharpe ratio.** It is annualised return divided by annualised volatility with no risk-free rate subtracted. Over the backtest period the risk-free rate was well above zero, so a true Sharpe ratio would be meaningfully lower.
 - **No broker integration is wired in.** The `--mode live` flag in `trading.py` records intent but does not submit orders. See `HISTORY.md` entry #9 for the planned IBKR integration.
 
 ## Project history
